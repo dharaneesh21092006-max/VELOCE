@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VELOCE — A living world of decentralized finance</title>
+<meta name="description" content="VELOCE is DeFi reimagined as a place. Journey through a surreal, dreamlike landscape where liquidity flows like rivers and yield grows in the wild." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Space+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --ink:#f4f1ff;
+    --muted:rgba(244,241,255,.62);
+    --accent:#7ef9ff;
+    --accent2:#ff7ed4;
+    --font-display:'Syne',system-ui,sans-serif;
+    --font-body:'Space Grotesk',system-ui,sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    background:#05060f;
+    color:var(--ink);
+    font-family:var(--font-body);
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit;text-decoration:none}
+
+  /* ---- Fixed 3D canvas ---- */
+  #scene{
+    position:fixed;
+    inset:0;
+    width:100vw;height:100vh;
+    display:block;
+    z-index:0;
+  }
+  /* subtle film grain + vignette over the canvas */
+  #grade{
+    position:fixed;inset:0;z-index:1;pointer-events:none;
+    background:
+      radial-gradient(120% 90% at 50% 18%, transparent 40%, rgba(3,4,12,.55) 100%);
+    mix-blend-mode:multiply;
+  }
+
+  /* ---- Scroll driver (gives the page its length) ---- */
+  #scroll{position:relative;z-index:2;height:760vh;pointer-events:none}
+
+  /* ---- Fixed overlay UI ---- */
+  .hud{
+    position:fixed;left:0;right:0;z-index:5;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:26px clamp(20px,4vw,56px);
+    pointer-events:none;
+    mix-blend-mode:screen;
+  }
+  .hud.top{top:0}
+  .hud.bottom{bottom:0;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+  .brand{
+    font-family:var(--font-display);
+    font-weight:800;letter-spacing:.42em;font-size:15px;
+    pointer-events:auto;
+  }
+  .brand span{color:var(--accent)}
+  .nav{display:flex;gap:28px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);pointer-events:auto}
+  .nav a{transition:color .3s}
+  .nav a:hover{color:var(--ink)}
+  .pill{
+    pointer-events:auto;
+    border:1px solid rgba(126,249,255,.5);
+    color:var(--accent);
+    padding:10px 18px;border-radius:999px;
+    font-size:12px;letter-spacing:.16em;text-transform:uppercase;
+    background:rgba(126,249,255,.05);
+    backdrop-filter:blur(6px);
+    transition:transform .3s, background .3s, box-shadow .3s;
+  }
+  .pill:hover{transform:translateY(-2px);background:rgba(126,249,255,.14);box-shadow:0 0 30px rgba(126,249,255,.35)}
+
+  /* ---- Scroll progress rail ---- */
+  .rail{
+    position:fixed;right:clamp(14px,2.6vw,34px);top:50%;transform:translateY(-50%);
+    z-index:5;display:flex;flex-direction:column;gap:14px;align-items:center;pointer-events:none;
+  }
+  .rail .dot{width:7px;height:7px;border-radius:50%;background:rgba(244,241,255,.22);transition:all .4s}
+  .rail .dot.on{background:var(--accent);box-shadow:0 0 14px var(--accent);transform:scale(1.5)}
+
+  /* ---- Narrative chapters (fixed, cross-fade in 3D space) ---- */
+  .chapter{
+    position:fixed;inset:0;z-index:4;
+    display:flex;flex-direction:column;justify-content:center;
+    padding:0 clamp(22px,7vw,140px);
+    opacity:0;transform:translateY(40px) scale(.98);
+    will-change:opacity,transform;pointer-events:none;
+  }
+  .chapter .kicker{
+    font-size:13px;letter-spacing:.4em;text-transform:uppercase;color:var(--accent);
+    margin-bottom:22px;
+  }
+  .chapter h1,.chapter h2{
+    font-family:var(--font-display);font-weight:800;line-height:.92;letter-spacing:-.02em;
+    text-shadow:0 12px 60px rgba(0,0,0,.55);
+  }
+  .chapter h1{font-size:clamp(54px,12vw,190px)}
+  .chapter h2{font-size:clamp(40px,8vw,120px)}
+  .chapter .grad{
+    background:linear-gradient(100deg,var(--accent),var(--accent2));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .chapter p{
+    margin-top:26px;max-width:520px;font-size:clamp(15px,1.5vw,20px);
+    color:var(--muted);line-height:1.6;font-weight:300;
+  }
+  .chapter .stat{display:flex;gap:46px;margin-top:38px;flex-wrap:wrap}
+  .chapter .stat b{display:block;font-family:var(--font-display);font-size:clamp(26px,3.4vw,44px);color:var(--ink)}
+  .chapter .stat small{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+  .chapter.right{align-items:flex-end;text-align:right}
+  .chapter.right p{margin-left:auto}
+  .chapter.center{align-items:center;text-align:center}
+  .chapter.center p{margin-left:auto;margin-right:auto}
+
+  .cta-row{display:flex;gap:16px;margin-top:42px;pointer-events:auto;flex-wrap:wrap;justify-content:inherit}
+  .btn{
+    font-family:var(--font-body);font-size:14px;letter-spacing:.08em;
+    padding:15px 30px;border-radius:999px;cursor:pointer;border:1px solid transparent;
+    transition:transform .3s, box-shadow .3s, background .3s;
+  }
+  .btn.solid{background:linear-gradient(100deg,var(--accent),var(--accent2));color:#0a0612;font-weight:600}
+  .btn.solid:hover{transform:translateY(-3px);box-shadow:0 14px 50px rgba(255,126,212,.4)}
+  .btn.ghost{border-color:rgba(244,241,255,.3);color:var(--ink)}
+  .btn.ghost:hover{border-color:var(--accent);color:var(--accent)}
+
+  /* scroll hint */
+  .scroll-hint{
+    position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:5;
+    font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--muted);
+    display:flex;flex-direction:column;align-items:center;gap:10px;transition:opacity .6s;
+  }
+  .scroll-hint .line{width:1px;height:42px;background:linear-gradient(var(--accent),transparent);animation:drop 2.2s infinite}
+  @keyframes drop{0%{transform:scaleY(.2);transform-origin:top;opacity:.2}50%{transform:scaleY(1);opacity:1}100%{transform:scaleY(.2);transform-origin:bottom;opacity:.2}}
+
+  /* loader */
+  #loader{
+    position:fixed;inset:0;z-index:20;background:#05060f;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;
+    transition:opacity 1s ease;
+  }
+  #loader.hide{opacity:0;pointer-events:none}
+  #loader .mark{font-family:var(--font-display);font-weight:800;letter-spacing:.5em;font-size:22px}
+  #loader .mark span{color:var(--accent)}
+  #loader .bar{width:min(260px,52vw);height:2px;background:rgba(244,241,255,.12);overflow:hidden;border-radius:2px}
+  #loader .bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .3s}
+  #loader small{color:var(--muted);letter-spacing:.28em;text-transform:uppercase;font-size:11px}
+
+  @media (max-width:640px){
+    .nav{display:none}
+    .chapter.right{align-items:flex-start;text-align:left}
+    .chapter.right p{margin-left:0}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .scroll-hint .line{animation:none}
+  }
+</style>
+</head>
+<body>
+
+<canvas id="scene"></canvas>
+<div id="grade"></div>
+
+<!-- Loader -->
+<div id="loader">
+  <div class="mark">VEL<span>O</span>CE</div>
+  <div class="bar"><i id="loadbar"></i></div>
+  <small id="loadtxt">summoning the world…</small>
+</div>
+
+<!-- Fixed HUD -->
+<header class="hud top">
+  <div class="brand">VEL<span>O</span>CE</div>
+  <nav class="nav">
+    <a href="#" data-go="0">Origin</a>
+    <a href="#" data-go="0.22">Liquidity</a>
+    <a href="#" data-go="0.45">Yield</a>
+    <a href="#" data-go="0.68">Bridge</a>
+    <a href="#" data-go="0.99">Enter</a>
+  </nav>
+  <a class="pill" href="#" data-go="0.99">Connect Wallet</a>
+</header>
+
+<!-- Progress rail -->
+<aside class="rail" id="rail"></aside>
+
+<!-- Narrative chapters -->
+<section class="chapter" data-at="0.04" data-span="0.16">
+  <div class="kicker">Decentralized finance, reimagined as a place</div>
+  <h1>A world<br>you can <span class="grad">walk through</span></h1>
+  <p>Forget the dashboards. VELOCE turns DeFi into a living landscape — where every protocol is a mountain, every transaction a river of light, and exploration is the interface.</p>
+  <div class="cta-row" style="pointer-events:auto">
+    <button class="btn solid" data-go="0.99">Begin the journey</button>
+    <button class="btn ghost" data-go="0.22">Take the tour</button>
+  </div>
+</section>
+
+<section class="chapter right" data-at="0.27" data-span="0.16">
+  <div class="kicker">Chapter I · Liquidity</div>
+  <h2>Liquidity flows<br>like <span class="grad">rivers</span></h2>
+  <p>Capital is never static here. Watch value carve valleys through the terrain — pools that deepen, currents that find their level, depth you can feel rather than read.</p>
+  <div class="stat"><div><b>$2.4B</b><small>Total value locked</small></div><div><b>0.02%</b><small>Slippage, on average</small></div></div>
+</section>
+
+<section class="chapter" data-at="0.5" data-span="0.16">
+  <div class="kicker">Chapter II · Yield</div>
+  <h2>Yield grows<br>in the <span class="grad">wild</span></h2>
+  <p>Strategies bloom across the landscape like luminous flora. Stake into the ecosystem and watch returns compound in the open — organic, transparent, alive.</p>
+  <div class="stat"><div><b>14.6%</b><small>Avg. native APY</small></div><div><b>120+</b><small>Living strategies</small></div></div>
+</section>
+
+<section class="chapter right" data-at="0.72" data-span="0.16">
+  <div class="kicker">Chapter III · The Bridge</div>
+  <h2>Cross any chain<br>on a <span class="grad">bridge of light</span></h2>
+  <p>Chasms between chains become passages. Move assets across worlds in seconds over a span built from pure liquidity — no wrapping, no waiting, no fear of the gap.</p>
+  <div class="stat"><div><b>9</b><small>Connected chains</small></div><div><b>~3s</b><small>Cross-chain finality</small></div></div>
+</section>
+
+<section class="chapter center" data-at="0.94" data-span="0.18">
+  <div class="kicker">The horizon is yours to govern</div>
+  <h1>Step into <span class="grad">VELOCE</span></h1>
+  <p>The product comes second. First, the feeling: vast, weightless, yours. Connect your wallet and shape a world of finance that finally feels like somewhere worth being.</p>
+  <div class="cta-row" style="justify-content:center;pointer-events:auto">
+    <button class="btn solid" id="enterBtn">Connect Wallet</button>
+    <button class="btn ghost" data-go="0">Replay the journey</button>
+  </div>
+</section>
+
+<div class="scroll-hint" id="hint"><span>Scroll to travel</span><span class="line"></span></div>
+
+<!-- Scroll length driver -->
+<div id="scroll"></div>
+
+<header class="hud bottom">
+  <span>VELOCE PROTOCOL</span>
+  <span id="coords">lat 00.000 · lon 00.000</span>
+</header>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ------------------------------------------------------------------ */
+/*  Renderer / scene / camera                                          */
+/* ------------------------------------------------------------------ */
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.95;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.1, 2000);
+camera.position.set(0, 30, 230);
+
+scene.fog = new THREE.FogExp2(0x1a0f2e, 0.0011);
+
+/* ------------------------------------------------------------------ */
+/*  Palettes per chapter (sky, fog, terrain low/high, sun, bloom)      */
+/* ------------------------------------------------------------------ */
+const C = (h)=>new THREE.Color(h);
+const palettes = [
+  { // 0 dawn
+    skyTop:C('#243b8f'), skyBot:C('#ff9e7d'), fog:C('#b98bb0'),
+    low:C('#2a1b4d'), mid:C('#c65b9a'), high:C('#ffe9c7'),
+    sun:C('#ffd9a0'), sunPos:new THREE.Vector3(60,40,-120), bloom:0.55
+  },
+  { // 1 liquidity – cool teal morning
+    skyTop:C('#0c2a4a'), skyBot:C('#37c4d8'), fog:C('#2f7f9c'),
+    low:C('#08233a'), mid:C('#1f8fb0'), high:C('#cffaff'),
+    sun:C('#9ff5ff'), sunPos:new THREE.Vector3(-80,50,-40), bloom:0.7
+  },
+  { // 2 yield – luminous magenta wild
+    skyTop:C('#2a0f45'), skyBot:C('#ff5fa2'), fog:C('#7a2f6b'),
+    low:C('#1c0838'), mid:C('#b13a8f'), high:C('#ffd1f0'),
+    sun:C('#ff8fd0'), sunPos:new THREE.Vector3(40,46,40), bloom:1.05
+  },
+  { // 3 bridge – dusk gold/violet
+    skyTop:C('#1a1146'), skyBot:C('#ff8a4d'), fog:C('#6b3a7a'),
+    low:C('#160a32'), mid:C('#8a4bd6'), high:C('#ffe3b0'),
+    sun:C('#ffb86b'), sunPos:new THREE.Vector3(0,38,-150), bloom:0.9
+  },
+  { // 4 governance – aurora night
+    skyTop:C('#03040f'), skyBot:C('#10324a'), fog:C('#10213f'),
+    low:C('#04061a'), mid:C('#2b6bd6'), high:C('#9affe0'),
+    sun:C('#7ef9ff'), sunPos:new THREE.Vector3(-30,70,-260), bloom:1.25
+  }
+];
+function lerpPalette(a, b, t){
+  return {
+    skyTop:a.skyTop.clone().lerp(b.skyTop,t),
+    skyBot:a.skyBot.clone().lerp(b.skyBot,t),
+    fog:a.fog.clone().lerp(b.fog,t),
+    low:a.low.clone().lerp(b.low,t),
+    mid:a.mid.clone().lerp(b.mid,t),
+    high:a.high.clone().lerp(b.high,t),
+    sun:a.sun.clone().lerp(b.sun,t),
+    sunPos:a.sunPos.clone().lerp(b.sunPos,t),
+    bloom:a.bloom + (b.bloom-a.bloom)*t
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/*  Shared GLSL noise                                                  */
+/* ------------------------------------------------------------------ */
+const GLSL_NOISE = `
+vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec4 mod289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec4 permute(vec4 x){return mod289(((x*34.0)+1.0)*x);}
+vec4 taylorInvSqrt(vec4 r){return 1.79284291400159-0.85373472095314*r;}
+float snoise(vec3 v){
+  const vec2 Cc=vec2(1.0/6.0,1.0/3.0); const vec4 D=vec4(0.0,0.5,1.0,2.0);
+  vec3 i=floor(v+dot(v,Cc.yyy)); vec3 x0=v-i+dot(i,Cc.xxx);
+  vec3 g=step(x0.yzx,x0.xyz); vec3 l=1.0-g; vec3 i1=min(g.xyz,l.zxy); vec3 i2=max(g.xyz,l.zxy);
+  vec3 x1=x0-i1+Cc.xxx; vec3 x2=x0-i2+Cc.yyy; vec3 x3=x0-D.yyy;
+  i=mod289(i);
+  vec4 p=permute(permute(permute(i.z+vec4(0.0,i1.z,i2.z,1.0))+i.y+vec4(0.0,i1.y,i2.y,1.0))+i.x+vec4(0.0,i1.x,i2.x,1.0));
+  float n_=0.142857142857; vec3 ns=n_*D.wyz-D.xzx;
+  vec4 j=p-49.0*floor(p*ns.z*ns.z);
+  vec4 x_=floor(j*ns.z); vec4 y_=floor(j-7.0*x_);
+  vec4 x=x_*ns.x+ns.yyyy; vec4 y=y_*ns.x+ns.yyyy; vec4 h=1.0-abs(x)-abs(y);
+  vec4 b0=vec4(x.xy,y.xy); vec4 b1=vec4(x.zw,y.zw);
+  vec4 s0=floor(b0)*2.0+1.0; vec4 s1=floor(b1)*2.0+1.0; vec4 sh=-step(h,vec4(0.0));
+  vec4 a0=b0.xzyw+s0.xzyw*sh.xxyy; vec4 a1=b1.xzyw+s1.xzyw*sh.zzww;
+  vec3 p0=vec3(a0.xy,h.x); vec3 p1=vec3(a0.zw,h.y); vec3 p2=vec3(a1.xy,h.z); vec3 p3=vec3(a1.zw,h.w);
+  vec4 norm=taylorInvSqrt(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));
+  p0*=norm.x; p1*=norm.y; p2*=norm.z; p3*=norm.w;
+  vec4 m=max(0.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.0); m=m*m;
+  return 42.0*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
+}
+float fbm(vec3 p){
+  float f=0.0, amp=0.5; 
+  for(int i=0;i<5;i++){ f+=amp*snoise(p); p*=2.02; amp*=0.5; }
+  return f;
+}`;
+
+/* ------------------------------------------------------------------ */
+/*  Sky dome                                                           */
+/* ------------------------------------------------------------------ */
+const skyUniforms = {
+  topColor:{value:palettes[0].skyTop.clone()},
+  botColor:{value:palettes[0].skyBot.clone()},
+  sunPos:{value:palettes[0].sunPos.clone()},
+  sunColor:{value:palettes[0].sun.clone()},
+  uTime:{value:0}
+};
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(1200, 48, 32),
+  new THREE.ShaderMaterial({
+    side:THREE.BackSide, depthWrite:false, uniforms:skyUniforms,
+    vertexShader:`varying vec3 vDir; void main(){ vDir=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+    fragmentShader:`
+      ${GLSL_NOISE}
+      varying vec3 vDir;
+      uniform vec3 topColor,botColor,sunPos,sunColor; uniform float uTime;
+      void main(){
+        float h=clamp(vDir.y*0.5+0.5,0.0,1.0);
+        vec3 col=mix(botColor,topColor,pow(h,0.8));
+        // sun / moon glow
+        vec3 sd=normalize(sunPos);
+        float d=max(dot(normalize(vDir),sd),0.0);
+        col+=sunColor*pow(d,90.0)*1.6;           // core
+        col+=sunColor*pow(d,8.0)*0.28;           // halo
+        // drifting nebula bands high in the sky
+        float n=fbm(vec3(vDir.xz*3.0, uTime*0.02));
+        col+=topColor*smoothstep(0.2,0.9,h)*n*0.10;
+        // faint stars at the very top
+        float st=step(0.92, fract(sin(dot(floor(vDir.xz*260.0),vec2(12.99,78.23)))*43758.5));
+        col+=vec3(st)*smoothstep(0.55,1.0,h)*0.5;
+        gl_FragColor=vec4(col,1.0);
+      }`
+  })
+);
+sky.frustumCulled=false;
+scene.add(sky);
+
+/* ------------------------------------------------------------------ */
+/*  Terrain                                                            */
+/* ------------------------------------------------------------------ */
+const terrainUniforms = {
+  uTime:{value:0},
+  lowColor:{value:palettes[0].low.clone()},
+  midColor:{value:palettes[0].mid.clone()},
+  highColor:{value:palettes[0].high.clone()},
+  fogColor:{value:palettes[0].fog.clone()},
+  fogDensity:{value:scene.fog.density},
+  sunPos:{value:palettes[0].sunPos.clone()},
+  sunColor:{value:palettes[0].sun.clone()}
+};
+const terrainGeo = new THREE.PlaneGeometry(1600, 1600, 360, 360);
+terrainGeo.rotateX(-Math.PI/2);
+const terrainMat = new THREE.ShaderMaterial({
+  uniforms:terrainUniforms,
+  vertexShader:`
+    ${GLSL_NOISE}
+    uniform float uTime;
+    varying float vH; varying vec3 vW; varying vec3 vN;
+    float terrainH(vec2 p){
+      // ridged multifractal-ish mountains
+      float base=fbm(vec3(p*0.0016,0.0));
+      float ridge=1.0-abs(fbm(vec3(p*0.004,10.0)));
+      ridge=ridge*ridge;
+      float h=base*42.0 + ridge*52.0;
+      // carve a winding river valley near the camera path (x~0)
+      float valley=smoothstep(120.0,0.0,abs(p.x + sin(p.y*0.012)*60.0));
+      h-=valley*40.0;
+      // gentle breathing
+      h+=sin(p.x*0.02+uTime*0.3)*sin(p.y*0.02)*1.2;
+      return h;
+    }
+    void main(){
+      vec3 pos=position;
+      float h=terrainH(pos.xz);
+      pos.y=h; vH=h;
+      // cheap normals via finite diff
+      float e=2.5;
+      float hx=terrainH(pos.xz+vec2(e,0.0));
+      float hz=terrainH(pos.xz+vec2(0.0,e));
+      vN=normalize(vec3(h-hx, e, h-hz));
+      vec4 wp=modelMatrix*vec4(pos,1.0); vW=wp.xyz;
+      gl_Position=projectionMatrix*viewMatrix*wp;
+    }`,
+  fragmentShader:`
+    varying float vH; varying vec3 vW; varying vec3 vN;
+    uniform vec3 lowColor,midColor,highColor,fogColor,sunPos,sunColor;
+    uniform float fogDensity;
+    void main(){
+      float t1=smoothstep(-30.0,20.0,vH);
+      float t2=smoothstep(35.0,95.0,vH);
+      vec3 col=mix(lowColor,midColor,t1);
+      col=mix(col,highColor,t2);
+      // snow/glow caps following slope
+      float up=clamp(vN.y,0.0,1.0);
+      col=mix(col, highColor, smoothstep(0.7,0.98,up)*t2);
+      // sun lighting
+      vec3 L=normalize(sunPos);
+      float diff=clamp(dot(vN,L),0.0,1.0);
+      col*= (0.35 + diff*0.9);
+      col+= sunColor*pow(diff,3.0)*0.25;
+      // rim toward valley floor glows (rivers of light)
+      float river=smoothstep(8.0,-26.0,vH);
+      col+= sunColor*river*0.5;
+      col+= midColor*river*0.35;
+      // exp2 fog
+      float dist=length(vW-cameraPosition);
+      float f=1.0-exp(-fogDensity*fogDensity*dist*dist);
+      col=mix(col,fogColor,clamp(f,0.0,1.0));
+      gl_FragColor=vec4(col,1.0);
+    }`
+});
+const terrain = new THREE.Mesh(terrainGeo, terrainMat);
+scene.add(terrain);
+
+/* ------------------------------------------------------------------ */
+/*  Floating "yield" nodes (glowing icosahedrons)                      */
+/* ------------------------------------------------------------------ */
+// soft radial glow texture for sprites
+function makeGlowTexture(){
+  const s=128, cv=document.createElement('canvas'); cv.width=cv.height=s;
+  const ctx=cv.getContext('2d');
+  const g=ctx.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);
+  g.addColorStop(0,'rgba(255,255,255,1)');
+  g.addColorStop(0.25,'rgba(255,255,255,0.55)');
+  g.addColorStop(0.55,'rgba(255,255,255,0.12)');
+  g.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=g; ctx.fillRect(0,0,s,s);
+  const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; return t;
+}
+const glowTex = makeGlowTexture();
+
+const nodeGroup = new THREE.Group(); scene.add(nodeGroup);
+const nodeGeo = new THREE.IcosahedronGeometry(2.2, 0);
+const nodeSeeds = [];
+for(let i=0;i<26;i++){
+  const hue = 0.5 + Math.random()*0.45;
+  const mat = new THREE.MeshBasicMaterial({ color:new THREE.Color().setHSL(hue,0.9,0.62) });
+  const m = new THREE.Mesh(nodeGeo, mat);
+  // keep nodes off the camera path so they don't fill the screen
+  let x = (Math.random()-0.5)*300;
+  if(Math.abs(x) < 40) x += (x<0?-40:40);
+  const z = -40 - Math.random()*230;
+  const y = 24 + Math.random()*60;
+  m.position.set(x,y,z);
+  const s = 0.5 + Math.random()*1.3; m.scale.setScalar(s);
+  nodeGroup.add(m);
+  // soft glow sprite
+  const spriteMat = new THREE.SpriteMaterial({ map:glowTex, color:mat.color, transparent:true, opacity:0.85, blending:THREE.AdditiveBlending, depthWrite:false });
+  const sp = new THREE.Sprite(spriteMat); sp.scale.setScalar(s*10); m.add(sp);
+  nodeSeeds.push({ m, baseY:y, phase:Math.random()*6.28, speed:0.3+Math.random()*0.6, rot:0.2+Math.random()*0.8 });
+}
+
+/* ------------------------------------------------------------------ */
+/*  Atmospheric particles (drifting motes / pollen / stars)            */
+/* ------------------------------------------------------------------ */
+const PCOUNT = 2600;
+const pPos = new Float32Array(PCOUNT*3);
+const pSeed = new Float32Array(PCOUNT);
+for(let i=0;i<PCOUNT;i++){
+  pPos[i*3]   = (Math.random()-0.5)*700;
+  pPos[i*3+1] = Math.random()*200 - 10;
+  pPos[i*3+2] = (Math.random()-0.5)*700;
+  pSeed[i]=Math.random()*1000;
+}
+const pGeo = new THREE.BufferGeometry();
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos,3));
+pGeo.setAttribute('aSeed', new THREE.BufferAttribute(pSeed,1));
+const particleUniforms = { uTime:{value:0}, uColor:{value:palettes[0].high.clone()} };
+const particles = new THREE.Points(pGeo, new THREE.ShaderMaterial({
+  uniforms:particleUniforms, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+  vertexShader:`
+    attribute float aSeed; uniform float uTime; varying float vTw;
+    void main(){
+      vec3 p=position;
+      p.y += sin(uTime*0.3 + aSeed)*4.0;
+      p.x += cos(uTime*0.2 + aSeed*1.3)*4.0;
+      vTw = 0.5 + 0.5*sin(uTime*2.0 + aSeed*6.28);
+      vec4 mv=modelViewMatrix*vec4(p,1.0);
+      gl_PointSize = (2.0 + 3.0*vTw) * (300.0/-mv.z);
+      gl_Position=projectionMatrix*mv;
+    }`,
+  fragmentShader:`
+    uniform vec3 uColor; varying float vTw;
+    void main(){
+      float d=length(gl_PointCoord-0.5);
+      if(d>0.5) discard;
+      float a=smoothstep(0.5,0.0,d)*vTw;
+      gl_FragColor=vec4(uColor, a*0.9);
+    }`
+}));
+scene.add(particles);
+
+/* ------------------------------------------------------------------ */
+/*  Bridge of light (revealed in chapter III)                          */
+/* ------------------------------------------------------------------ */
+const bridgeMat = new THREE.MeshBasicMaterial({ color:0x9ff0ff, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false });
+const bridge = new THREE.Mesh(new THREE.BoxGeometry(8, 0.6, 240), bridgeMat);
+bridge.position.set(0, 6, -110);
+scene.add(bridge);
+// pylons of light
+const pylons=[];
+for(let i=0;i<8;i++){
+  const pm=new THREE.MeshBasicMaterial({color:0xff9fe0,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+  const p=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.5,40,8), pm);
+  p.position.set((i%2?1:-1)*5, 22, -20 - i*26);
+  scene.add(p); pylons.push(p);
+}
+
+/* ------------------------------------------------------------------ */
+/*  Camera journey curves                                              */
+/* ------------------------------------------------------------------ */
+const camPath = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(  0, 36, 250),
+  new THREE.Vector3(-26, 22, 150),
+  new THREE.Vector3( 18, 16,  60),
+  new THREE.Vector3(-10, 18, -20),
+  new THREE.Vector3(  6, 26,-110),
+  new THREE.Vector3( -8, 46,-190),
+  new THREE.Vector3(  0, 60,-270)
+], false, 'catmullrom', 0.5);
+const lookPath = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(  0, 24, 150),
+  new THREE.Vector3(-10, 12,  60),
+  new THREE.Vector3( 40, 18, -30),
+  new THREE.Vector3(  0, 12,-120),
+  new THREE.Vector3(-18, 30,-200),
+  new THREE.Vector3(  0, 44,-280),
+  new THREE.Vector3(  0, 52,-360)
+], false, 'catmullrom', 0.5);
+
+/* ------------------------------------------------------------------ */
+/*  Post-processing (bloom)                                            */
+/* ------------------------------------------------------------------ */
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight), 0.9, 0.6, 0.55);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+/* ------------------------------------------------------------------ */
+/*  Scroll handling + chapter cross-fade                               */
+/* ------------------------------------------------------------------ */
+let targetProgress = 0, progress = 0;
+const scrollEl = document.getElementById('scroll');
+function computeProgress(){
+  const max = scrollEl.scrollHeight - innerHeight;
+  targetProgress = max>0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+}
+window.addEventListener('scroll', computeProgress, {passive:true});
+
+const chapters = [...document.querySelectorAll('.chapter')].map(el=>({
+  el, at:parseFloat(el.dataset.at), span:parseFloat(el.dataset.span)
+}));
+
+// progress rail dots
+const rail = document.getElementById('rail');
+chapters.forEach(()=>{ const d=document.createElement('div'); d.className='dot'; rail.appendChild(d); });
+const dots=[...rail.children];
+
+// nav / button scroll-to
+function goTo(p){
+  const max = scrollEl.scrollHeight - innerHeight;
+  window.scrollTo({ top:max*p, behavior: reduceMotion?'auto':'smooth' });
+}
+document.querySelectorAll('[data-go]').forEach(a=>{
+  a.addEventListener('click', e=>{ e.preventDefault(); goTo(parseFloat(a.dataset.go)); });
+});
+document.getElementById('enterBtn').addEventListener('click', ()=>{
+  const b=document.getElementById('enterBtn'); b.textContent='Wallet connected ✦';
+  b.style.background='linear-gradient(100deg,#7ef9ff,#9affc4)';
+});
+
+/* ------------------------------------------------------------------ */
+/*  Mouse parallax                                                     */
+/* ------------------------------------------------------------------ */
+let mx=0,my=0,tmx=0,tmy=0;
+window.addEventListener('pointermove', e=>{
+  tmx=(e.clientX/innerWidth-0.5); tmy=(e.clientY/innerHeight-0.5);
+});
+
+/* ------------------------------------------------------------------ */
+/*  Resize                                                             */
+/* ------------------------------------------------------------------ */
+function onResize(){
+  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+  composer.setSize(innerWidth,innerHeight);
+}
+window.addEventListener('resize', onResize);
+
+/* ------------------------------------------------------------------ */
+/*  Animate                                                            */
+/* ------------------------------------------------------------------ */
+const tmpA=new THREE.Vector3(), tmpB=new THREE.Vector3();
+const clock = new THREE.Clock();
+const coords = document.getElementById('coords');
+const hint = document.getElementById('hint');
+
+function applyPalette(p){
+  skyUniforms.topColor.value.copy(p.skyTop);
+  skyUniforms.botColor.value.copy(p.skyBot);
+  skyUniforms.sunPos.value.copy(p.sunPos);
+  skyUniforms.sunColor.value.copy(p.sun);
+  terrainUniforms.lowColor.value.copy(p.low);
+  terrainUniforms.midColor.value.copy(p.mid);
+  terrainUniforms.highColor.value.copy(p.high);
+  terrainUniforms.fogColor.value.copy(p.fog);
+  terrainUniforms.sunPos.value.copy(p.sunPos);
+  terrainUniforms.sunColor.value.copy(p.sun);
+  particleUniforms.uColor.value.copy(p.high);
+  scene.fog.color.copy(p.fog);
+  bloom.strength = p.bloom;
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+
+  // smooth scroll progress
+  progress += (targetProgress - progress) * 0.06;
+  const p = progress;
+
+  // camera along curve
+  camPath.getPointAt(p, tmpA);
+  lookPath.getPointAt(p, tmpB);
+  // mouse parallax easing
+  mx += (tmx-mx)*0.05; my += (tmy-my)*0.05;
+  camera.position.copy(tmpA);
+  camera.position.x += mx*14;
+  camera.position.y += -my*8 + Math.sin(t*0.6)*0.6; // gentle idle bob
+  camera.lookAt(tmpB.x + mx*10, tmpB.y - my*6, tmpB.z);
+
+  // palette interpolation across chapters
+  const seg = p*(palettes.length-1);
+  const i0 = Math.min(palettes.length-1, Math.floor(seg));
+  const i1 = Math.min(palettes.length-1, i0+1);
+  applyPalette(lerpPalette(palettes[i0], palettes[i1], seg-i0));
+
+  // uniforms time
+  skyUniforms.uTime.value=t;
+  terrainUniforms.uTime.value=t;
+  particleUniforms.uTime.value=t;
+
+  // nodes float + spin
+  for(const n of nodeSeeds){
+    n.m.position.y = n.baseY + Math.sin(t*n.speed + n.phase)*4.0;
+    n.m.rotation.x += 0.003*n.rot; n.m.rotation.y += 0.004*n.rot;
+  }
+  nodeGroup.children.forEach(()=>{});
+
+  // bridge reveal around p in [0.6,0.85]
+  const bridgeOn = THREE.MathUtils.smoothstep(p,0.55,0.72) * (1.0-THREE.MathUtils.smoothstep(p,0.9,1.0));
+  bridgeMat.opacity = bridgeOn*0.8;
+  pylons.forEach((py,idx)=>{ py.material.opacity = bridgeOn*0.6; py.position.y = 22 + Math.sin(t*0.8+idx)*1.5; });
+
+  // particles slow rotate
+  particles.rotation.y = t*0.01;
+
+  // chapter cross-fade
+  chapters.forEach((c,idx)=>{
+    const d = Math.abs(p - c.at);
+    const vis = Math.max(0, 1 - d/(c.span*0.5));
+    const e = vis*vis*(3-2*vis); // smoothstep
+    c.el.style.opacity = e.toFixed(3);
+    c.el.style.transform = `translateY(${(1-e)*46}px) scale(${0.97+e*0.03})`;
+    dots[idx].classList.toggle('on', vis>0.4);
+  });
+
+  // hint fades after leaving origin
+  hint.style.opacity = p>0.03 ? 0 : 1;
+
+  // faux coordinates readout
+  coords.textContent = `lat ${(p*89.9).toFixed(3)} · lon ${((1-p)*179.8-89.9).toFixed(3)}`;
+
+  composer.render();
+}
+
+/* ------------------------------------------------------------------ */
+/*  Boot                                                               */
+/* ------------------------------------------------------------------ */
+const loader=document.getElementById('loader');
+const loadbar=document.getElementById('loadbar');
+const loadtxt=document.getElementById('loadtxt');
+const phrases=['summoning the world…','raising the mountains…','flooding the valleys…','igniting the sky…','ready'];
+let lp=0;
+const li=setInterval(()=>{
+  lp=Math.min(100, lp+ (12+Math.random()*16));
+  loadbar.style.width=lp+'%';
+  loadtxt.textContent=phrases[Math.min(phrases.length-1, Math.floor(lp/22))];
+  if(lp>=100){
+    clearInterval(li);
+    setTimeout(()=>loader.classList.add('hide'), 350);
+  }
+},220);
+
+computeProgress();
+onResize();
+animate();
+</script>
+</body>
+</html>
